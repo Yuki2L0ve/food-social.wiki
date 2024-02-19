@@ -151,3 +151,113 @@ Redis 限制一人一单
 
 使用postman测试一下生成的token是否可以用：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032898216-c1636292-e958-4b5a-9379-7a7fc59f3297.png)
+
+
+# 使用数据库实现带来的两个问题
+添加秒杀活动
+```java
+/**
+* 添加需要抢购的代金券   即商家发布抢购活动（抢购活动是由商家发布的，跟用户没有关系）
+* @param seckillVouchers
+*/
+@Transactional(rollbackFor = Exception.class)
+public void addSeckillVouchers(SeckillVouchers seckillVouchers) {
+   // 非空校验
+   AssertUtil.isTrue(seckillVouchers.getFkVoucherId() == null, "请选择需要抢购的代金券");
+   AssertUtil.isTrue(seckillVouchers.getAmount() == 0, "请输入抢购总数量");
+   Date now = new Date();
+   AssertUtil.isNotNull(seckillVouchers.getStartTime(), "请输入开始时间");
+   // 生产环境下面一行代码需放行，这里注释方便测试
+   // AssertUtil.isTrue(now.after(seckillVouchers.getStartTime()), "开始时间不能早于当前时间");
+   AssertUtil.isNotNull(seckillVouchers.getEndTime(), "请输入结束时间");
+   AssertUtil.isTrue(now.after(seckillVouchers.getEndTime()), "结束时间不能早于当前时间");
+   AssertUtil.isTrue(seckillVouchers.getStartTime().after(seckillVouchers.getEndTime()), "开始时间不能晚于结束时间");
+
+   // 验证数据库中是否已经存在该券的秒杀活动
+   SeckillVouchers seckillVouchersFromDb = seckillVouchersMapper.selectVoucher(seckillVouchers.getFkVoucherId());
+   AssertUtil.isTrue(seckillVouchersFromDb != null, "该券已经拥有了抢购活动");
+   // 插入数据库
+   seckillVouchersMapper.save(seckillVouchers);
+}
+```
+
+客户端秒杀
+```java
+/** 原始的走关系型数据库的流程
+* 抢购代金券   即客户开始秒杀抢购代金券
+*
+* @param voucherId   代金券 ID
+* @param accessToken 登录token
+* @Para path 访问路径
+*/
+@Transactional(rollbackFor = Exception.class)
+public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) {
+   // 基本参数校验
+   AssertUtil.isTrue(voucherId == null || voucherId < 0, "请选择需要抢购的代金券");
+   AssertUtil.isNotEmpty(accessToken, "请登录");
+
+   // 判断此代金券是否加入抢购
+   SeckillVouchers seckillVouchers = seckillVouchersMapper.selectVoucher(voucherId);
+   AssertUtil.isTrue(seckillVouchers == null, "该代金券并未有抢购活动");;
+   // 判断是否有效
+   AssertUtil.isTrue(seckillVouchers.getIsValid() == 0, "该活动已结束");
+   // 判断是否开始、结束
+   Date now = new Date();
+   AssertUtil.isTrue(now.before(seckillVouchers.getStartTime()), "该抢购还未开始");
+   AssertUtil.isTrue(now.after(seckillVouchers.getEndTime()), "该抢购已结束");
+   // 判断是否卖完
+   AssertUtil.isTrue(seckillVouchers.getAmount() < 1, "该券已经卖完啦");
+   // 获取登录用户信息
+   String url = oauthServerName + "user/me?access_token={accessToken}";
+   ResultInfo resultInfo = restTemplate.getForObject(url, ResultInfo.class, accessToken);
+   if (resultInfo.getCode() != ApiConstant.SUCCESS_CODE) {
+       resultInfo.setPath(path);
+       return resultInfo;
+   }
+
+   // 这里的data是一个LinkedHashMap，SignInDinerInfo
+   SignInDinerInfo dinerInfo = BeanUtil.fillBeanWithMap((LinkedHashMap) resultInfo.getData(), new SignInDinerInfo(), false);
+   // 判断登录用户是否已抢到(一个用户针对这次活动只能买一次)
+   VoucherOrders order = voucherOrdersMapper.findDinerOrder(dinerInfo.getId(), seckillVouchers.getFkVoucherId());
+   AssertUtil.isTrue(order != null, "该用户已抢到该代金券，无需再抢");
+
+   // 扣库存
+   int count = seckillVouchersMapper.stockDecrease(seckillVouchers.getId());
+   AssertUtil.isTrue(count == 0, "该券已经卖完啦");
+
+   // 下单
+   VoucherOrders voucherOrders = new VoucherOrders();
+   voucherOrders.setFkDinerId(dinerInfo.getId());
+   voucherOrders.setFkSeckillId(seckillVouchers.getId());
+   voucherOrders.setFkVoucherId(seckillVouchers.getFkVoucherId());
+   String orderNo = IdUtil.getSnowflake(1, 1).nextIdStr();
+   voucherOrders.setOrderNo(orderNo);
+   voucherOrders.setOrderType(1);
+   voucherOrders.setStatus(0);
+   count = voucherOrdersMapper.save(voucherOrders);
+   AssertUtil.isTrue(count == 0, "用户抢购失败");
+
+   return ResultInfoUtil.buildSuccess(path, "抢购成功");
+}
+```
+
+针对数据库实现，进下来准备进行压力测试，不过我们先来看一下t_seckill_vouchers这个表，针对id=1这条数据，其代金券的主键fk_voucher_id=1，我们针对fk_voucher_id=1发起一个抢购秒杀活动：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688033109043-ef32fabc-b33f-41e3-8176-06dcbf718098.png)
+数量amount=100，按照正常逻辑，抢购秒杀完后，会在t_voucher_order这个订单表中生成100条数据。
+
+进行“**多人测试抢购代金券**”：
+模拟5000个线程并发，2000个用户抢购这100张代金券：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688044695693-1308ad81-4afb-4e9e-b686-a7f503f10586.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688044759118-ddfe4ea6-65f9-489f-ae7b-5bdb781b136e.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688044784869-e179c0a4-4675-4351-8388-d7435f9c09fa.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688044825775-0afc1aa4-3527-4190-b084-9688a0bacb96.png)
+发现amount变成了-9，这说明出现了超卖。
+
+
+进行“某个用户发起多个抢购请求”：
+模拟一个用户发起抢购请求，看看他一个人能不能抢购多张代金券（正常情况下是一个人只能抢购一张代金券）：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688045344536-7dc2e12f-307c-41f7-9114-a36033ed942c.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+经过使用数据库实现，我们发现会出现两个问题：
+1. 当多个用户并发抢购代金券时，会出现库存超卖变为负数问题；（超卖问题）
+2. 当一个用户抢购代金券时，他竟然能一个人抢购多张代金券；（一人一单问题）
