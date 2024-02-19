@@ -146,6 +146,7 @@ Redis 限制一人一单
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032646012-e158ed5d-20f7-436c-bb80-27969132730d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
 然后刷新redis，可以看到生成了2000个token：
+
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032704204-3a6a6800-3640-4064-8491-6d419c029332.png)
 
 使用postman测试一下生成的token是否可以用：
