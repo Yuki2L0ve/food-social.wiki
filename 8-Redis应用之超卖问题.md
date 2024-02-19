@@ -114,3 +114,39 @@ Redis 限制一人一单
 11. 下单
 12. 扣库存
 13. 解锁：redisLock.unlock(lockName);
+
+# 基础环境配置
+为了更好地进行压力测试，需要重新运行一个新的t_diners的SQL数据库表，表内有2005个用户，方便模拟高并发抢票。
+
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031033626-be416a3b-efc3-448d-ab0b-b8923331cdad.png)
+
+下载并安装JMeter压力测试软件，进入bin目录，可以点击ApacheJMeter.jar 或者 jmeter.bat 即可启动JMeter工具。
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031149847-39ce1f0e-1aa4-4a55-a3e3-dc67824a1fc1.png)
+
+为了防止输出中文乱码，在bin目录中找到jmeter.properties文件，然后修改成sampleresult.default.encoding=UTF-8即可。
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031790825-c8f0b236-41b1-4ff0-839e-75699ea0b9e8.png)
+
+按照如下操作设置成中文：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031263492-76965c5c-68bf-421e-a4ab-645f8e20052c.png)
+
+打开线程组.jmx文件：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031442812-dba79f8f-160e-4a6b-88a9-15ba1c121672.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031421110-4a5c3260-9125-4287-a8a4-51a859b988aa.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031465214-8ba4d723-c67c-43b8-8d8b-2c498bdcf32e.png)
+
+在ms-oauth2-server项目的test测试目录下编写OAuth2ServerApplicationTests.java：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031991279-8d5a0fdf-859a-4476-8863-03312907a211.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688031931431-40165dcb-fef4-46cc-8f3b-3bd8b4b560d9.png)
+
+然后创建OAuthControllerTest生成token，文件存在ms-oauth-server这个项目的根目录下：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032271340-5c12eb08-c465-4354-a2c8-611d9203a14d.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032254618-080520bd-cbec-4d91-98a8-e9c19601e77b.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+执行writeToken方法，在根目录下生成了tokens.txt文件，里面是生成了2000个token：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032646012-e158ed5d-20f7-436c-bb80-27969132730d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+然后刷新redis，可以看到生成了2000个token：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032704204-3a6a6800-3640-4064-8491-6d419c029332.png)
+
+使用postman测试一下生成的token是否可以用：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688032898216-c1636292-e958-4b5a-9379-7a7fc59f3297.png)
