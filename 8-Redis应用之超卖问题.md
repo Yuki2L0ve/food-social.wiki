@@ -293,6 +293,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 为什么amount会被多扣呢？因为我们是先去redis中查库存，然后再执行扣库存。也就是说有查库存和扣库存这两个操作。那么在高并发场景下，执行这两个操作就会出现问题。
 解决方法：
 * 让查库存和扣库存这两种操作在同一个线程中完成，保证原子性。
+
 这可以使用Lua脚本来完成！
 
 编写stock.lua脚本：
