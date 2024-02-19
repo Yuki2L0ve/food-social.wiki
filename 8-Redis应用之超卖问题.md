@@ -255,9 +255,35 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 
 
 进行“某个用户发起多个抢购请求”：
+
 模拟一个用户发起抢购请求，看看他一个人能不能抢购多张代金券（正常情况下是一个人只能抢购一张代金券）：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688045344536-7dc2e12f-307c-41f7-9114-a36033ed942c.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
 经过使用数据库实现，我们发现会出现两个问题：
 1. 当多个用户并发抢购代金券时，会出现库存超卖变为负数问题；（超卖问题）
 2. 当一个用户抢购代金券时，他竟然能一个人抢购多张代金券；（一人一单问题）
+
+# 解决超卖问题
+接下来使用Redis来解决问题。
+对于addSeckillVouchers方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305982166-662cba3f-65e7-414a-ad10-2a9c9e24456d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+对于doSeckill方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305893101-a13ce3d7-976d-472c-922a-79c7d6ae27d8.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+在JMeter中进行“**多人测试抢购代金券**”：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305350781-1facf7ea-a2db-4b10-a92a-f4201f25267b.png)
+为什么会是这样呢？我们来分析原因：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305447250-e6d4835d-6b1b-4c09-a915-43bc2ac6338f.png)
+如果count<0，则会抛出"该券已经卖完啦"异常，然后程序就中断了，就不会再继续往下执行了。即当超过100条数据时，此时count<0，那么后面的下单逻辑就不再执行，那么mysql中t_vouchers_orders这个订单表就不会再生成数据，因此mysql中t_vouchers_orders表中就只会有100条数据。因此这也就是为什么我们看到在Redis中出现库存变为了负数，但是在MYSQL中却仍然能生成正确的100条订单而不是超过100条订单（因为某一时刻Redis出现超卖了，那么就会抛出全局异常处理，使得后面的下单操作不能继续执行）。
+
+**那如果我们把Redis扣减库存操作放到下单操作后面会怎么样呢？这样能否解决Redis多扣库存的问题呢？**
+这其实是不行的，这样就会导致redis中amount仍然小于0，即库存仍然多扣，并且mysql中t_voucher_orders订单表中不再是100条数据，而是超过100条。这就造成"多扣库存"和"订单超卖"。
+
+至于为什么redis中amout这个库存量会是负数，这是因为高并发场景下，在某个时刻有多个线程执行扣库存操作，在判断count < 0的时候并不是同时的，因此就会出现误认为count仍然是>=0的情况，那么就会导致amount多减。
+
+如果我们把扣库存放到下单的后面，并且加上事务，这样可以解决mysql中t_vouchers_orders订单表中是100条数据，但是仍然不能解决 redis中amount<0库存多扣问题。（这是因为Redis在扣减库存时抛出了该券已经卖完啦的全局异常，由于有事务的异常回滚处理，所以订单是符合逻辑的，但是Redis却还在扣减库存呢。）
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688306674874-924e170d-9deb-4ef9-9d5a-6861517abb36.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+运行效果：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688306714840-de9726ca-df8c-4878-948e-c9180bbd1b30.png)
