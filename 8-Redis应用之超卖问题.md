@@ -288,3 +288,26 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 
 运行效果：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688306714840-de9726ca-df8c-4878-948e-c9180bbd1b30.png)
+
+**我们有没有办法可以解决多人抢购时，保证redis中库存量amount不多扣呢？**
+为什么amount会被多扣呢？因为我们是先去redis中查库存，然后再执行扣库存。也就是说有查库存和扣库存这两个操作。那么在高并发场景下，执行这两个操作就会出现问题。
+解决方法：
+* 让查库存和扣库存这两种操作在同一个线程中完成，保证原子性。
+这可以使用Lua脚本来完成！
+
+编写stock.lua脚本：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308816316-3cdc9ac0-657a-46e4-84c7-636f7a84fff0.png)
+修改doSeckill方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308741068-94caabc7-77e6-4cdd-a61a-19e8a37e266d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+运行效果：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308872934-4388332e-18d6-4bd9-a9e6-8aa388e404d4.png)
+
+可以看到，此时解决了库存量amount超卖问题，并且MYSQL中表t_voucher_orders订单数是正确的。
+
+# 解决一人一单问题
+在上面的做法中，我们已经解决了"多人抢购代金券"问题，即解决了超卖问题。但是"某个用户多次抢购代金券"问题仍然没有得到解决，即还未解决一人一单问题。
+这可以使用 手写redis分布式锁 或者 直接使用Redisson实现分布式锁：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688310971485-8221d886-853e-41bc-80c6-4e7a0d4498fd.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+运行效果：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688311104840-d95f523f-41ce-44fd-ae3a-1e9a785673b8.png)
+从运行结果中可以看到此时一个用户确实是只能抢购一张代金券，一人一单问题得以解决。
