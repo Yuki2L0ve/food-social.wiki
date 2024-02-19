@@ -278,6 +278,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 如果count<0，则会抛出"该券已经卖完啦"异常，然后程序就中断了，就不会再继续往下执行了。即当超过100条数据时，此时count<0，那么后面的下单逻辑就不再执行，那么mysql中t_vouchers_orders这个订单表就不会再生成数据，因此mysql中t_vouchers_orders表中就只会有100条数据。因此这也就是为什么我们看到在Redis中出现库存变为了负数，但是在MYSQL中却仍然能生成正确的100条订单而不是超过100条订单（因为某一时刻Redis出现超卖了，那么就会抛出全局异常处理，使得后面的下单操作不能继续执行）。
 
 **那如果我们把Redis扣减库存操作放到下单操作后面会怎么样呢？这样能否解决Redis多扣库存的问题呢？**
+
 这其实是不行的，这样就会导致redis中amount仍然小于0，即库存仍然多扣，并且mysql中t_voucher_orders订单表中不再是100条数据，而是超过100条。这就造成"多扣库存"和"订单超卖"。
 
 至于为什么redis中amout这个库存量会是负数，这是因为高并发场景下，在某个时刻有多个线程执行扣库存操作，在判断count < 0的时候并不是同时的，因此就会出现误认为count仍然是>=0的情况，那么就会导致amount多减。
