@@ -108,10 +108,9 @@ Redis 限制一人一单
 7. 判断登陆用户信息
 8. 判断登陆用户是否抢到（一个用户针对这次活动只能买一次）
 9. 加锁：
-● String lockName = lock + dinerInfo.getId() + ":" + voucherId; // 使用 Redis 锁一个账号只能购买一次
-● bool lockKey = redisLock.tryLock(lockName, expireTime);   //expireTime 超时时间
+* String lockName = lock + dinerInfo.getId() + ":" + voucherId; // 使用 Redis 锁一个账号只能购买一次
+* bool lockKey = redisLock.tryLock(lockName, expireTime);   //expireTime 超时时间
 10. 判断lockKey是否为true，为true意味着拿到锁了，执行下单
 11. 下单
 12. 扣库存
-13. 解锁
-● redisLock.unlock(lockName);
+13. 解锁：redisLock.unlock(lockName);
