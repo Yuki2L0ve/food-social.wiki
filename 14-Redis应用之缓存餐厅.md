@@ -35,8 +35,9 @@
 * 官方推荐使用`hashes`。
 
 # 实现过程
+## 添加缓存
 将餐厅添加到缓存时有全量添加和增量添加。
-## 全量添加
+### 全量添加
 在某些特殊情况，比如初始化数据或缓存出现异常，没有将数据进行同步时，这时需要进行全量的数据同步。全量同步方式有两种：一种是逐条插入，另一种是批量插入。下面对两种方式进行对比:
 
 **逐条插入**
@@ -51,11 +52,137 @@ Redis是一种基于客户端-服务端模型以及请求/响应协议的TCP服�
 
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688477433745-21685ea1-64d6-476b-9d62-c9776cfd8626.png)
 
-# 增量添加
+### 增量添加
 当后台系统审核新餐厅通过以后，将数据写入Redis中，核心代码如下：
 ```java
 Map<String，0bject> restaurantMap = BeanUtil.beanToMap( restaurant);
 string key = RedisKeyConstant.restaurants.getKey( ) + restaurant.getId( );redisTemplate.opsForHash( ).putAll(key，restaurantMap);
 ```
 
-嗷嗷
+## 更新餐厅缓存
+后台修改餐厅信息时（审核通过后)，要进行修改，核心代码如下:
+```java
+//根据ID信息，查询餐厅信息
+//审核
+//审核通过
+//更新缓存
+Map<String，object> restaurantMap = BeanUtil.beanToMap( restaurant);
+String key = RedisKeyConstant.restaurants.getKey() + restaurant.getId();redisTemplate.opsForHash( ). putAll( key, restaurantMap);
+```
+
+当客户端食客给餐厅投票时（喜欢/不喜欢餐厅)，要记得修改餐厅的likeVotes或dislikeVotes字段跟修改餐厅不一样的地方就是，只需要修改其中likeVotes和dislikeVotes属性，不需要整体进行修改
+```java
+string key = RedisKeyConstant.restaurants.getKey() + restaurant. getld();redisTemplate.opsForHash( ) .increment (key,"likeVotes",1);
+redisTemplate.opsForHash( ).increment(key,"dislikeVotes",1);
+```
+
+当用户查询餐厅时，如果餐厅没有，会查询数据，然后在更新缓存。
+
+## 读取餐厅信息
+RestaurantMapper：
+```java
+// 根据餐厅 ID 查询餐厅信息
+@Select("select id, name, cnName, x, y, location, cnLocation, area, telephone, " +
+        "email, website, cuisine, average_price, introduction, thumbnail, like_votes," +
+        "dislike_votes, city_id, is_valid, create_date, update_date" +
+        " from t_restaurants where id = #{id}")
+Restaurant findById(@Param("id") Integer id);
+```
+
+RestaurantService：
+```java
+package com.example.restaurants.service;
+
+import cn.hutool.core.bean.BeanUtil;
+import com.example.commons.constant.RedisKeyConstant;
+import com.example.commons.model.pojo.Restaurant;
+import com.example.commons.utils.AssertUtil;
+import com.example.restaurants.mapper.RestaurantMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.stereotype.Service;
+
+import javax.annotation.Resource;
+import java.util.LinkedHashMap;
+
+@Service
+@Slf4j
+public class RestaurantService {
+
+    @Resource
+    public RestaurantMapper restaurantMapper;
+    @Resource
+    public RedisTemplate redisTemplate;
+
+    /**
+     * 根据餐厅 ID 查询餐厅数据
+     *
+     * @param restaurantId
+     * @return
+     */
+    public Restaurant findById(Integer restaurantId) {
+        // 请选择餐厅
+        AssertUtil.isTrue(restaurantId == null, "请选择餐厅查看");
+        // 获取 Key
+        String key = RedisKeyConstant.restaurants.getKey() + restaurantId;
+        // 获取餐厅缓存
+        LinkedHashMap restaurantMap = (LinkedHashMap) redisTemplate.opsForHash().entries(key);
+        // 如果缓存不存在，查询数据库
+        Restaurant restaurant = null;
+        if (restaurantMap == null || restaurantMap.isEmpty()) {
+            log.info("缓存失效了，查询数据库：{}", restaurantId);
+            // 查询数据库
+            restaurant = restaurantMapper.findById(restaurantId);
+            if (restaurant != null) {
+                // 更新缓存
+                redisTemplate.opsForHash().putAll(key, BeanUtil.beanToMap(restaurant));
+            } else {
+                // 写入缓存一个空数据，设置一个失效时间，60s
+            }
+        } else {
+            restaurant = BeanUtil.fillBeanWithMap(restaurantMap,
+                                                  new Restaurant(), false);
+        }
+        return restaurant;
+    }
+
+}
+```
+
+RestaurantController：
+```java
+package com.example.restaurants.controller;
+
+import com.example.commons.model.domain.ResultInfo;
+import com.example.commons.model.pojo.Restaurant;
+import com.example.commons.utils.ResultInfoUtil;
+import com.example.restaurants.service.RestaurantService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
+
+@RestController
+public class RestaurantController {
+
+    @Resource
+    private RestaurantService restaurantService;
+    @Resource
+    private HttpServletRequest request;
+
+    /**
+     * 根据餐厅 ID 查询餐厅数据
+     *
+     * @param restaurantId
+     * @return
+     */
+    @GetMapping("{restaurantId}")
+    public ResultInfo<Restaurant> findById(@PathVariable Integer restaurantId) {
+        Restaurant restaurant = restaurantService.findById(restaurantId);
+        return ResultInfoUtil.buildSuccess(request.getServletPath(), restaurant);
+    }
+
+}
+```
