@@ -39,3 +39,24 @@ select id，fk_restaurant_id， content，fk_diner_id, like_it,create_date，upd
 **二者对比**
 
 从数据库中直接查询结果，简单，在数据量较小的情况下，速度应该都能接受，使用Redis保存最新数据，会提高维护成本，但随着评论数的增加，Redis查询的性能肯定会更高，速度更快，数据库压力更小。
+
+# 实现过程
+**添加餐厅评论**
+ReviewsController中的addReview方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688482259547-18786c9c-3522-43da-8e17-c06d7762d4fc.png)
+
+ReviewsService中的addReview方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688483971948-da4ed666-1e69-4e65-a7c0-b6dbdcd6668e.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+运行效果：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688482440121-2714c0c0-e8b8-40d5-8fd5-e860f323f086.png)
+
+**获取最新餐厅评论**
+ReviewsController中的findNewReviews方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688484020795-4bfcfbde-5509-466c-bba1-4e6cbafaf6a7.png)
+
+ReviewsService中的findNewReviews方法：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688484066744-5b4a68c5-661e-4fbd-8239-905049b1601d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+运行效果：
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688484138497-7e12cae8-dd6c-4b28-ab57-06a71dcd5165.png)
