@@ -46,6 +46,7 @@ SignService中的doSign方法：
 
 
 **MySQL实现TOPN积分排行榜**
+
 获取排行榜前20的积分：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688444454721-4224c27b-0063-49fd-a8d1-1b70df792c87.png)
 
@@ -62,6 +63,7 @@ DinerPointsService中的findDinerPointRank方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688446633701-8604a774-d1e5-459b-a9ad-96af4bad4369.png)
 
 **Redis实现TOPN积分排行榜**
+
 DinerPointsController中的findDinerPointRankFromRedis方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688452597702-3a54c4c8-75ea-4053-b3b0-e37026f010e8.png)
 
