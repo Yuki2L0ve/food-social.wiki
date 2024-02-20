@@ -59,6 +59,7 @@ SignController中的getSignCount方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688437194315-0c2803bf-b457-48b9-bc31-4e803d54ea59.png)
 
 SignService中的getSignCount方法：
+
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688437222136-1ea8a2fc-ce08-4299-a8a2-f7107a810b0b.png)
 
 运行效果：
