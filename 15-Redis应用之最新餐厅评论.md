@@ -42,6 +42,7 @@ select id，fk_restaurant_id， content，fk_diner_id, like_it,create_date，upd
 
 # 实现过程
 **添加餐厅评论**
+
 ReviewsController中的addReview方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688482259547-18786c9c-3522-43da-8e17-c06d7762d4fc.png)
 
@@ -52,6 +53,7 @@ ReviewsService中的addReview方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688482440121-2714c0c0-e8b8-40d5-8fd5-e860f323f086.png)
 
 **获取最新餐厅评论**
+
 ReviewsController中的findNewReviews方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688484020795-4bfcfbde-5509-466c-bba1-4e6cbafaf6a7.png)
 
