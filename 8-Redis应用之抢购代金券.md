@@ -344,6 +344,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 Redis本身就是基于JVM之外的，因此满足多进程可见的要求。
 
 **互斥**
+
 同一时间只能有一个进程获取锁标记，我们可以通过redis的setnx实现，只有第一次执行的才会成功并返回1，其它情况返回0。setnx key value将key设置值为value，如果key不存在，这种情况下等同SET命令。当key存在时，什么也不做。SETNX是”SET if Not eXists”的简写。
 ```java
 # 第一次设置lock，成功返回1
@@ -359,6 +360,7 @@ Redis本身就是基于JVM之外的，因此满足多进程可见的要求。
 ```
 
 解决死锁：
+
 但是使用setnx命令设置锁会出现死锁情况，比如当get lock以后出现了异常以后并没有将锁删除，而且这把锁也没有过期时间，因此其他请求就再也获取不到这把锁了，这就是死锁。于是，后来Redis对 set 指令进行了改进，可以添加过期时间。当然有人会使用expire 指令将key进行过期，但这样就不能保证setnx和expire 的原子操作了。
 ```java
 SET KEY VALUE EX [seconds] PX [milliseconds] NX XX
