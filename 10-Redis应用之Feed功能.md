@@ -133,6 +133,7 @@ public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(Conne
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370718292-7f659d5b-4a5d-48fa-b3da-31cc5800575c.png)
 
 删除Feed：
+
 注意这里只是逻辑删除Feed，即把MySQL数据库中表t_feeds中的字段is_valid设置成0，然后清空Redis中following_feeds。也就是说明我们并没有把MySQL数据库中表t_feeds删除哦。
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372656467-3bd3afad-5abb-404c-9a96-aedf7382d1b4.png)
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372623203-a4451bfb-6182-405d-a8ab-a4bc040b37a4.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
