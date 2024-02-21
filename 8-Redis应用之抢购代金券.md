@@ -332,6 +332,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 * 基于数据库实现；
 * 基于Zookeeper实现；
 * 基于Redis实现；
+
 在本项目中是基于Redis实现的分布式锁。
 ## 分布式锁的条件
 实现分布式锁需要满足三点：
