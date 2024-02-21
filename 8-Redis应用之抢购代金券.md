@@ -724,6 +724,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 
 ## Redisson 分布式锁
 Redisson 是一个高级的分布式协调 Redis 客服端，能帮助用户在分布式环境中轻松实现一些 Java 的对象 (Bloom filter, BitSet, Set, SetMultimap, ScoredSortedSet, SortedSet, Map, ConcurrentMap, List, ListMultimap, Queue, BlockingQueue, Deque, BlockingDeque, Semaphore, Lock, ReadWriteLock, AtomicLong, CountDownLatch, Publish / Subscribe, HyperLogLog)。
+
 它适应于多种场景：分布式应用，分布式缓存，分布式回话管理，分布式服务（任务，延迟任务，执行器），分布式redis客户端。
 ![](https://camo.githubusercontent.com/a495784be1c7a933efec2c4734dcc5f00eec016817499df1780cab587ea79377/68747470733a2f2f67697465652e636f6d2f7a68616f2d7869616f6c6f6e67312f636c6f756465696d6167652f7261772f6d61737465722f696d672f313631353339303938373333392d62306661626434662d356663612d343366312d386132372d3366613631626330663862362e706e67)
 在这里我们使用它分布式锁的功能。
