@@ -51,6 +51,8 @@ CREATE TABLE `t_follow`  (
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688353935194-1e7b63f6-41ce-48b7-9d44-5928ff427169.png)
 
 查询共同关注列表：
+* 从Redis中读取登录用户的关注列表与查看用户的关注列表，然后进行交集操作，获取共同关注的用户id
+* 然后通过食客服务传入用户id数据获取用户基本信息
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688358176727-6800ec84-98b9-46d2-8fb4-5928644a07ce.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
 共同关注的运行效果：
