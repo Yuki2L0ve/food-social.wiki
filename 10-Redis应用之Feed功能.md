@@ -138,6 +138,52 @@ public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(Conne
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372656467-3bd3afad-5abb-404c-9a96-aedf7382d1b4.png)
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372623203-a4451bfb-6182-405d-a8ab-a4bc040b37a4.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
+将当前的同步删除操作改为向消息队列发送消息的操作。当消息被消费时，消费者将负责从Redis中删除相应的Feed。这样可以减少对主线程的阻塞，提高系统的响应速度和吞吐量。
+以下是使用RabbitMQ进行异步处理的基本步骤：
+
+1. 配置RabbitMQ连接和模板：在你的应用程序中，你需要配置RabbitTemplate来建立与RabbitMQ的连接。
+2. 定义消息队列和交换机：在RabbitMQ中，你需要定义一个交换机和队列，并设置它们之间的绑定关系。通常，你会在应用程序启动时或者在RabbitMQ管理界面中进行这些配置。
+3. 发送消息到队列：在你的代码中，你将使用RabbitTemplate发送消息到队列。
+4. 创建消费者监听消息：你需要创建一个或多个消费者来监听队列，当消息到达时执行删除Feed的操作。
+
+假设你已经完成了前两步的配置，下面是如何修改你的代码来发送消息到RabbitMQ队列的示例：
+```java
+@Autowired
+private RabbitTemplate rabbitTemplate;
+
+// ...其他代码...
+
+// 先获取我的粉丝
+List<Integer> followers = findFollowers(dinerInfo.getId());
+// 将移除Feed的任务发送到消息队列
+followers.forEach(follower -> {
+    // 创建消息对象，包含follower ID和feed ID
+    Map<String, Object> message = new HashMap<>();
+    message.put("followerId", follower);
+    message.put("feedId", feeds.getId());
+    
+    // 发送消息到队列
+    rabbitTemplate.convertAndSend("exchange_name", "routing_key", message);
+});
+```
+这段代码中的exchange_name和routing_key需要替换成你在RabbitMQ中配置的交换机名称和路由键。
+
+在RabbitMQ消费者端的代码可能会是这样：
+```java
+@RabbitListener(queues = "queue_name")
+public void receiveMessage(Map<String, Object> message) {
+    Integer followerId = (Integer) message.get("followerId");
+    Integer feedId = (Integer) message.get("feedId");
+    
+    // 构建Redis的键
+    String key = RedisKeyConstant.following_feeds.getKey() + followerId;
+    // 在Redis中移除Feed
+    redisTemplate.opsForZSet().remove(key, feedId);
+}
+```
+在这里，queue_name是你的消费者监听的队列名称。确保RabbitListener注解的queues属性与你的队列名称匹配。
+
+
 运行效果：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372786177-e46ef587-134f-4da5-ad0e-fc316bc16ca9.png)
 
