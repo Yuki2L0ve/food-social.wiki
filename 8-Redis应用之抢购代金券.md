@@ -309,6 +309,7 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 * 让查库存和扣库存这两种操作在同一个线程中完成，保证原子性。
 
 这可以使用Lua脚本来完成！
+在减库存时，使用的Lua脚本操作了Redis，因为减库存时，我们需要先判断系统库存够不够，然后才能减掉库存，这里其实是两个操作，如果分开独立执行，那么有可能会出现错误（因为客户端是多线程)，因此我们采用Lua脚本将两步操作放到一起同时在Redis中执行(Redis是单线程操作，故不会出现安全问题)。
 
 编写stock.lua脚本：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308816316-3cdc9ac0-657a-46e4-84c7-636f7a84fff0.png)
