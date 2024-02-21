@@ -274,9 +274,15 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 接下来使用Redis来解决问题。
 对于addSeckillVouchers方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305982166-662cba3f-65e7-414a-ad10-2a9c9e24456d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+此时我们是将抢购活动插入到Redis中了， 而不是插入到MySQL数据库中：
+![](https://cdn.nlark.com/yuque/0/2024/png/32812451/1708505381580-30daf55f-4826-4590-9b9e-3c0c8e4b33e5.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
 对于doSeckill方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305893101-a13ce3d7-976d-472c-922a-79c7d6ae27d8.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+此时我们进行了两处修改：
+* 将“从数据库中查询抢购活动”修改为“从Redis中查询抢购活动”；
+* 将“从数据库中扣减库存”修改为“从Redis中扣减库存”；
+![](https://cdn.nlark.com/yuque/0/2024/png/32812451/1708505937407-56785cc1-d54f-44f9-8796-ba93dcdffcc7.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 
 在JMeter中进行“**多人测试抢购代金券**”：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688305350781-1facf7ea-a2db-4b10-a92a-f4201f25267b.png)
