@@ -324,7 +324,420 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 
 # 解决一人一单问题
 在上面的做法中，我们已经解决了"多人抢购代金券"问题，即解决了超卖问题。但是"某个用户多次抢购代金券"问题仍然没有得到解决，即还未解决一人一单问题。
-这可以使用 手写redis分布式锁 或者 直接使用Redisson实现分布式锁：
+这可以使用 手写redis分布式锁 或者 直接使用Redisson实现分布式锁。
+## 锁的产生
+锁是一种保护机制，在多线程的情况下，保证数据操作的一致性。
+## 分布式锁的实现
+方法有三种：
+* 基于数据库实现；
+* 基于Zookeeper实现；
+* 基于Redis实现；
+在本项目中是基于Redis实现的分布式锁。
+## 分布式锁的条件
+实现分布式锁需要满足三点：
+1. 多进程可见；
+2. 互斥；
+3. 可重入；
+
+**多进程可见**
+Redis本身就是基于JVM之外的，因此满足多进程可见的要求。
+**互斥**
+同一时间只能有一个进程获取锁标记，我们可以通过redis的setnx实现，只有第一次执行的才会成功并返回1，其它情况返回0。setnx key value将key设置值为value，如果key不存在，这种情况下等同SET命令。当key存在时，什么也不做。SETNX是”SET if Not eXists”的简写。
+```java
+# 第一次设置lock，成功返回1
+192.168.65.3:2>setnx test abc
+"1"
+# 如果存在，再次设置会返回0
+192.168.65.3:2>setnx test 123
+"0"
+192.168.65.3:2>del test
+"1"
+192.168.65.3:2>setnx test 123
+"1"
+```
+解决死锁：
+但是使用setnx命令设置锁会出现死锁情况，比如当get lock以后出现了异常以后并没有将锁删除，而且这把锁也没有过期时间，因此其他请求就再也获取不到这把锁了，这就是死锁。于是，后来Redis对 set 指令进行了改进，可以添加过期时间。当然有人会使用expire 指令将key进行过期，但这样就不能保证setnx和expire 的原子操作了。
+```java
+SET KEY VALUE EX [seconds] PX [milliseconds] NX XX
+
+# EX seconds -设置键key的过期时间，单位时秒
+# PX milliseconds -设置键key的过期时间，单位时毫秒
+# NX - 只有键不在的时候才会设置key的值
+# XX - 只有键key存在的时候才会设置key的值
+```
+set lock 123 EX 60 NX是原子操作，因此如果使用最简单的Redis分布式锁的话就可以使用set指令。
+代码如下：
+```java
+import redis.clients.jedis.Jedis;
+import redis.clients.jedis.params.SetParams;
+
+public class RedisLock {
+
+    private static final String LOCK_SUCCESS = "OK";
+    private static final long UNLOCK_SUCCESS = 1L;
+
+    /**
+     * 尝试获取分布式锁
+     *
+     * @param jedis      Redis客户端
+     * @param lockKey    锁
+     * @param value      锁的值
+     * @param expireTime 超期时间
+     * @return 是否获取成功
+     */
+    public static boolean tryLock(Jedis jedis, String lockKey,
+                                  String value, int expireTime) {
+        // 自旋锁
+        while (true) {
+            // set key value ex seconds nx(只有键不存在的时候才会设置key)
+            String result = jedis.set(lockKey, value,
+                    SetParams.setParams().ex(expireTime).nx());
+            if (LOCK_SUCCESS.equals(result)) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * 释放分布式锁
+     *
+     * @param jedis   Redis客户端
+     * @param lockKey 锁
+     * @return 是否释放成功
+     */
+    public static boolean unlock(Jedis jedis, String lockKey) {
+        Long result = jedis.del(lockKey);
+        if (UNLOCK_SUCCESS == result) {
+            return true;
+        }
+        return false;
+    }
+
+}
+```
+
+## 可重入锁
+重入锁，指的是以线程为单位，当一个线程获取对象锁之后，这个线程可以再次获取本对象上的锁，而其他的线程是不可以的。可重入锁的意义在于防止死锁。
+实现原理是通过为每个锁关联一个请求计数器和一个占有它的线程。当计数为0时，认为锁是未被占有的;线程请求一个未被占有的锁时，JVM将记录锁的占有者，并且将请求计数器置为1。
+如果同一个线程再次请求这个锁，计数将递增;每次占用线程退出同步块，计数器值将递减。直到计数器为0,锁被释放。
+关于父类和子类的锁的重入：子类覆写了父类的synchonized方法，然后调用父类中的方法，此时如果没有重入的锁，那么这段代码将产生死锁。
+```java
+/**
+ * 为每个锁关联一个请求计数器和一个占有它的线程。
+ * 当计数为0时，认为锁是未被占有的；
+ * 线程请求一个未被占有的锁时，JVM将记录锁的占有者，并且将请求计数器置为1 。
+ */
+public class ReentrantLock {
+
+    boolean isLocked = false;
+    Thread lockBy = null; // 独占线程
+    int lockedCount = 0; // 计数器
+
+    public synchronized void lock() throws InterruptedException {
+        Thread thread = Thread.currentThread();
+        while (isLocked && lockBy != thread) { // 判断加锁，而且线程不是当前线程
+            wait();
+        }
+        isLocked = true;
+        lockedCount++; // 计数器 +1
+        lockBy = thread;
+
+    }
+
+    public synchronized void unlock() {
+        if (Thread.currentThread() == this.lockBy) { // 判断是否是当前线程
+            lockedCount--;
+            if (lockedCount == 0) {  // 计数器为0时，释放锁
+                isLocked = false;
+                notify();
+            }
+        }
+    }
+
+}
+```
+
+## Redis设计可重入锁
+**设计思路**
+```java
+假设锁的key为” lock "，hashKey是当前线程的id: " threadId "，锁自动释放时间假设为20
+获取锁的步骤:
+	1、判断lock是否存在 EXISTS lock
+		2、不存在，则自己获取锁，记录重入层数为1.
+		2、存在，说明有人获取锁了，下面判断是不是自己的锁，即判断当前线程id作为hashKey是否存在:HEXISTS lock
+	threadId
+		3、不存在，说明锁已经有了，且不是自己获取的，锁获取失败.
+		3、存在，说明是自己获取的锁，重入次数+1: HINCRBY lock threadId 1 ，最后更新锁自动释放时间，EXPIRE
+lock 20
+
+释放锁的步骤:
+		1、判断当前线程id作为hashKey是否存在:HEXISTS lock threadId
+			2、不存在，说明锁已经失效，不用管了
+			2、存在，说明锁还在，重入次数减1:HINCRBY lock threadId -1 ，
+				3、获取新的重入次数，判断重入次数是否为0，为8说明锁全部释放，删除key: DEL lock
+```
+因此，存储在锁中的信息就必须包含：key、线程标识、重入次数。不能再使用简单的key-value结构，这里推荐使用hash结构。而且要让所有指令都在同一个线程中操作，那么使用lua脚本。
+
+**设计 lock.lua 脚本**
+```java
+local key = KEYS[1]; -- 第1个参数,锁的key
+local threadId = ARGV[1]; -- 第2个参数,线程唯一标识
+local releaseTime = ARGV[2]; -- 第3个参数,锁的自动释放时间
+
+if(redis.call('exists', key) == 0) then -- 判断锁是否已存在
+    redis.call('hset', key, threadId, '1'); -- 不存在, 则获取锁
+    redis.call('expire', key, releaseTime); -- 设置有效期
+    return 1; -- 返回结果
+end;
+
+if(redis.call('hexists', key, threadId) == 1) then -- 锁已经存在，判断threadId是否是自己    
+    redis.call('hincrby', key, threadId, '1'); -- 如果是自己，则重入次数+1
+    redis.call('expire', key, releaseTime); -- 设置有效期
+    return 1; -- 返回结果
+end;
+return 0; -- 代码走到这里,说明获取锁的不是自己，获取锁失败
+```
+
+**设计 unlock.lua 脚本**
+```java
+local key = KEYS[1]; -- 第1个参数,锁的key
+local threadId = ARGV[1]; -- 第2个参数,线程唯一标识
+
+if (redis.call('HEXISTS', key, threadId) == 0) then -- 判断当前锁是否还是被自己持有
+    return nil; -- 如果已经不是自己，则直接返回
+end;
+local count = redis.call('HINCRBY', key, threadId, -1); -- 是自己的锁，则重入次数-1
+
+if (count == 0) then -- 判断是否重入次数是否已经为0
+    redis.call('DEL', key); -- 等于0说明可以释放锁，直接删除
+    return nil;    
+end;
+```
+
+## 手写分布式锁
+**编写 RedisLock 类**
+```java
+@Getter
+@Setter
+public class RedisLock {
+
+    private RedisTemplate redisTemplate;
+    private DefaultRedisScript<Long> lockScript;
+    private DefaultRedisScript<Object> unlockScript;
+
+    public RedisLock(RedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+        // 加载释放锁的脚本
+        this.lockScript = new DefaultRedisScript<>();
+        this.lockScript.setScriptSource(new ResourceScriptSource(new ClassPathResource("lock.lua")));
+        this.lockScript.setResultType(Long.class);
+        // 加载释放锁的脚本
+        this.unlockScript = new DefaultRedisScript<>();
+        this.unlockScript.setScriptSource(new ResourceScriptSource(new ClassPathResource("unlock.lua")));
+    }
+
+    /**
+     * 获取锁
+     * @param lockName 锁名称
+     * @param releaseTime 超时时间(单位:秒)
+     * @return key 解锁标识
+     */
+    public String tryLock(String lockName, long releaseTime) {
+        // 存入的线程信息的前缀，防止与其它JVM中线程信息冲突
+        String key = UUID.randomUUID().toString();
+
+        // 执行脚本
+        Long result = (Long)redisTemplate.execute(
+                lockScript,
+                Collections.singletonList(lockName),
+                key + Thread.currentThread().getId(), releaseTime);
+
+        // 判断结果
+        if(result != null && result.intValue() == 1) {
+            return key;
+        }else {
+            return null;
+        }
+    }
+    /**
+     * 释放锁
+     * @param lockName 锁名称
+     * @param key 解锁标识
+     */
+    public void unlock(String lockName, String key) {
+        // 执行脚本
+        redisTemplate.execute(
+                unlockScript,
+                Collections.singletonList(lockName),
+                key + Thread.currentThread().getId(), null);
+    }
+}
+```
+
+**初始化Bean**
+```java
+@Configuration
+public class RedisLockConfiguration {
+
+    @Resource
+    private RedisTemplate redisTemplate;
+
+    @Bean
+    public RedisLock redisLock() {
+        RedisLock redisLock = new RedisLock(redisTemplate);
+        return redisLock;
+    }
+}
+```
+
+**分析业务修改 Mapper 和 Service**
+Mapper
+```java
+// 根据食客 ID 和代金券 ID 及订单状态查询代金券订单
+@Select("select id, order_no, fk_voucher_id, fk_diner_id, qrcode, payment," +
+        " status, fk_seckill_id, order_type, create_date, update_date, " +
+        " is_valid from t_voucher_orders where fk_diner_id = #{dinerId} " +
+        " and fk_voucher_id = #{voucherId} and is_valid = 1 and status between 0 and 1 ")
+VoucherOrders findDinerOrder(@Param("dinerId") Integer dinerId,
+                             @Param("voucherId") Integer voucherId);
+```
+Service
+```java
+// 判断登录用户是否已抢到(一个用户针对这次活动只能买一次)
+VoucherOrders order = voucherOrdersMapper.findDinerOrder(dinerInfo.getId(),
+                                                         seckillVouchers.getFkVoucherId());
+AssertUtil.isTrue(order != null, "该用户已抢到该代金券，无需再抢");
+```
+
+**修改 SeckillService 中的秒杀业务**
+```java
+@Resource
+private RedisLock redisLock;
+
+/**
+ * 抢购代金券
+ *
+ * @param voucherId   代金券 ID
+ * @param accessToken 登录token
+ * @Para path 访问路径
+ */
+@Transactional(rollbackFor = Exception.class)
+public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) {
+    // 基本参数校验
+    AssertUtil.isTrue(voucherId == null || voucherId < 0, "请选择需要抢购的代金券");
+    AssertUtil.isNotEmpty(accessToken, "请登录");
+
+    // ----------注释原始的走 关系型数据库 的流程----------
+    // 判断此代金券是否加入抢购
+    // SeckillVouchers seckillVouchers = seckillVouchersMapper.selectVoucher(voucherId);
+    // AssertUtil.isTrue(seckillVouchers == null, "该代金券并未有抢购活动");
+
+    // ----------采用 Redis 解问题----------
+    String redisKey = RedisKeyConstant.seckill_vouchers.getKey() + voucherId;
+    Map<String, Object> seckillVoucherMaps = redisTemplate.opsForHash().entries(redisKey);
+    SeckillVouchers seckillVouchers = BeanUtil.mapToBean(seckillVoucherMaps, SeckillVouchers.class, true, null);
+
+    // 判断是否有效
+    AssertUtil.isTrue(seckillVouchers.getIsValid() == 0, "该活动已结束");
+    // 判断是否开始、结束
+    Date now = new Date();
+    AssertUtil.isTrue(now.before(seckillVouchers.getStartTime()), "该抢购还未开始");
+    AssertUtil.isTrue(now.after(seckillVouchers.getEndTime()), "该抢购已结束");
+
+    // 判断是否卖完通过 Lua 脚本扣库存时判断
+    //AssertUtil.isTrue(seckillVouchers.getAmount() < 1, "该券已经卖完了");
+
+    // 获取登录用户信息
+    String url = oauthServerName + "user/me?access_token={accessToken}";
+    ResultInfo resultInfo = restTemplate.getForObject(url, ResultInfo.class, accessToken);
+    if (resultInfo.getCode() != ApiConstant.SUCCESS_CODE) {
+        resultInfo.setPath(path);
+        return resultInfo;
+    }
+    // 这里的data是一个LinkedHashMap，SignInDinerInfo
+    SignInDinerInfo dinerInfo = BeanUtil.fillBeanWithMap((LinkedHashMap) resultInfo.getData(),
+            new SignInDinerInfo(), false);
+    // 判断登录用户是否已抢到(一个用户针对这次活动只能买一次)
+    VoucherOrders order = voucherOrdersMapper.findDinerOrder(dinerInfo.getId(),
+            seckillVouchers.getFkVoucherId());
+    AssertUtil.isTrue(order != null, "该用户已抢到该代金券，无需再抢");
+
+    // ----------注释原始的走 关系型数据库 的流程----------
+    // 扣库存
+    // int count = seckillVouchersMapper.stockDecrease(seckillVouchers.getId());
+    // AssertUtil.isTrue(count == 0, "该券已经卖完了");
+
+    // 使用 Redis 锁一个账号只能购买一次
+    String lockName = RedisKeyConstant.lock_key.getKey() + dinerInfo.getId() + ":" + voucherId;
+    // 加锁
+    long expireTime = seckillVouchers.getEndTime().getTime() - now.getTime();
+    String lockKey = redisLock.tryLock(lockName, expireTime);
+
+    try {
+        // 不为空意味着拿到锁了，执行下单
+        if (StrUtil.isNotBlank(lockKey)) {
+            // 下单
+            VoucherOrders voucherOrders = new VoucherOrders();
+            voucherOrders.setFkDinerId(dinerInfo.getId());
+            // Redis 中不需要维护外键信息
+            //voucherOrders.setFkSeckillId(seckillVouchers.getId());
+            voucherOrders.setFkVoucherId(seckillVouchers.getFkVoucherId());
+            String orderNo = IdUtil.getSnowflake(1, 1).nextIdStr();
+            voucherOrders.setOrderNo(orderNo);
+            voucherOrders.setOrderType(1);
+            voucherOrders.setStatus(0);
+            long count = voucherOrdersMapper.save(voucherOrders);
+            AssertUtil.isTrue(count == 0, "用户抢购失败");
+
+            // ----------采用 Redis 解问题----------
+            // 扣库存
+            // long count = redisTemplate.opsForHash().increment(redisKey, "amount", -1);
+            // AssertUtil.isTrue(count < 0, "该券已经卖完了");
+
+            // ----------采用 Redis + Lua 解问题----------
+            // 扣库存
+            List<String> keys = new ArrayList<>();
+            keys.add(redisKey);
+            keys.add("amount");
+            Long amount = (Long) redisTemplate.execute(redisScript, keys);
+            AssertUtil.isTrue(amount == null || amount < 1, "该券已经卖完了");
+        }
+    } catch (Exception e) {
+        // 手动回滚事物
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        // 解锁
+        redisLock.unlock(lockName, lockKey);
+        if (e instanceof ParameterException) {
+            return ResultInfoUtil.buildError(0, "该券已经卖完了", path);
+        }
+    }
+
+    return ResultInfoUtil.buildSuccess(path, "抢购成功");
+}
+```
+
+## Redisson 分布式锁
+Redisson 是一个高级的分布式协调 Redis 客服端，能帮助用户在分布式环境中轻松实现一些 Java 的对象 (Bloom filter, BitSet, Set, SetMultimap, ScoredSortedSet, SortedSet, Map, ConcurrentMap, List, ListMultimap, Queue, BlockingQueue, Deque, BlockingDeque, Semaphore, Lock, ReadWriteLock, AtomicLong, CountDownLatch, Publish / Subscribe, HyperLogLog)。
+它适应于多种场景：分布式应用，分布式缓存，分布式回话管理，分布式服务（任务，延迟任务，执行器），分布式redis客户端。
+![](https://camo.githubusercontent.com/a495784be1c7a933efec2c4734dcc5f00eec016817499df1780cab587ea79377/68747470733a2f2f67697465652e636f6d2f7a68616f2d7869616f6c6f6e67312f636c6f756465696d6167652f7261772f6d61737465722f696d672f313631353339303938373333392d62306661626434662d356663612d343366312d386132372d3366613631626330663862362e706e67)
+在这里我们使用它分布式锁的功能。
+
+添加依赖
+```xml
+<dependency>
+    <groupId>org.redisson</groupId>
+    <artifactId>redisson-spring-boot-starter</artifactId>
+    <version>3.13.6</version>
+</dependency>
+```
+
+引入Redisson对象
+```java
+@Resource
+private RedissonClient redissonClient;
+```
+
+完成代码改造
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688310971485-8221d886-853e-41bc-80c6-4e7a0d4498fd.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 运行效果：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688311104840-d95f523f-41ce-44fd-ae3a-1e9a785673b8.png)
