@@ -66,10 +66,13 @@ CREATE TABLE `t_feed`  (
 # 实现过程
 添加Feed：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370573141-567aca65-30bc-4e54-8d66-fe45b203dc31.png)
+![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370535594-9f4bd731-c3d6-45bd-a0b1-d26c72f4af3a.png)
+
 使用异步消息队列，比如RabbitMQ，可以帮助你解耦应用程序的不同部分，使得耗时的任务（如推送Feed到大量粉丝）不会阻塞主线程，从而提升应用程序的性能和响应性。下面是如何使用RabbitMQ来改进这段代码的基本步骤：
 1. 配置RabbitMQ：在你的应用程序中配置RabbitMQ的连接和所需的队列。
 2. 发送消息到队列：修改代码，使得当有Feed需要推送给粉丝时，你只是发送一个消息到RabbitMQ队列，而不是直接推送Feed。
 3. 处理队列消息：创建一个消息消费者，它会监听队列的消息，当接收到消息时，进行Feed推送的实际处理。
+
 下面是一个简化的例子，展示了如何进行上述修改：
 发送消息到RabbitMQ队列的代码：
 ```java
@@ -87,6 +90,7 @@ public void publishFeed(Feed feeds) {
 }
 ```
 在这个例子中，AmqpTemplate是Spring提供的一个用于发送消息到RabbitMQ的类。feedExchange是消息交换器的名称，feedRoutingKey是路由键。
+
 消息消费者的代码：
 ```java
 public class FeedMessageListener {
@@ -105,6 +109,7 @@ public class FeedMessageListener {
 }
 ```
 在这个例子中，FeedMessageListener是一个消息监听器类，它有一个方法onFeedMessage用于处理接收到的消息。该方法从消息中获取Feed的ID和粉丝的ID列表，然后对每个粉丝执行之前直接执行的推送操作。
+
 配置RabbitMQ监听器容器：
 在Spring配置中，你需要配置一个监听器容器来监听消息并使用FeedMessageListener处理它们。
 ```java
@@ -118,9 +123,9 @@ public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(Conne
 }
 ```
 并且在FeedMessageListener上使用@RabbitListener注解来指定监听的队列。
+
 这样，当publishFeed方法被调用时，它将Feed的信息发送到RabbitMQ队列。RabbitMQ的消费者将监听这个队列，并异步处理消息，将Feed推送到粉丝的列表中。这意味着publishFeed方法会立即返回，而不需要等待所有的Feed推送完成，从而大大提升了响应时间和系统的吞吐量。
 
-![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370535594-9f4bd731-c3d6-45bd-a0b1-d26c72f4af3a.png)
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370550340-90329e4b-4d86-45be-a681-4e1a9a4eae2c.png)
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688370560291-5e425e81-b709-4f7b-95ea-23c0db41bc58.png)
 
