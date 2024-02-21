@@ -33,6 +33,7 @@ Bitmaps支持的最大位数是2^{32}​。 使用512M内存就可以存储多�
 
 # 实现过程
 实现签到和补签：
+
 SignController中的sign方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688434010463-eef045c0-31e6-482d-b180-5ad021f1ad3b.png)
 
@@ -55,6 +56,7 @@ SignService中的getContinuousSignCount方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688435976506-97d839a2-63d9-40ff-aea7-a885f6e69bd9.png)
 
 获取用户的签到次数：
+
 SignController中的getSignCount方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688437194315-0c2803bf-b457-48b9-bc31-4e803d54ea59.png)
 
