@@ -191,10 +191,12 @@ public void receiveMessage(Map<String, Object> message) {
 
 考虑如下场景：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688373739984-66febc90-393b-4047-8f72-a11d7c5eeefb.png)
-那么如何解决这个问题呢？解决思路如下：
+那么如何解决这个问题呢？
+解决思路如下：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688374140410-0e94aa7f-29ef-43cf-8040-e7cdeee582d8.png)
 
 代码如下：
+
 FeedController中的updateFollowingFeeds方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688378241783-5f1931c1-f8c2-41a2-ac83-2aa389c870fe.png)
 
