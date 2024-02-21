@@ -68,6 +68,7 @@ SignService中的getSignCount方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688437304951-d7e17892-e832-4faf-b246-5adc7c5e38e4.png)
 
 获取用户的签到情况：
+
 SignController中的getSignInfo方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688438874676-701e6971-e83e-4683-8bf3-4efda0f40675.png)
 
