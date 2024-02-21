@@ -188,6 +188,7 @@ public void receiveMessage(Map<String, Object> message) {
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688372786177-e46ef587-134f-4da5-ad0e-fc316bc16ca9.png)
 
 变更Feed：
+
 考虑如下场景：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688373739984-66febc90-393b-4047-8f72-a11d7c5eeefb.png)
 那么如何解决这个问题呢？解决思路如下：
