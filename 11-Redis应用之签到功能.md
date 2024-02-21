@@ -70,6 +70,7 @@ SignService中的getSignCount方法：
 获取用户的签到情况：
 
 获取用户某月签到情况，默认当前月，返回当前月的所有日期以及该日期的签到情况
+
 SignController中的getSignInfo方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688438874676-701e6971-e83e-4683-8bf3-4efda0f40675.png)
 
