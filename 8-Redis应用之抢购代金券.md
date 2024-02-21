@@ -314,6 +314,8 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308816316-3cdc9ac0-657a-46e4-84c7-636f7a84fff0.png)
 修改doSeckill方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308741068-94caabc7-77e6-4cdd-a61a-19e8a37e266d.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+使用Lua脚本：
+![](https://cdn.nlark.com/yuque/0/2024/png/32812451/1708507745454-edd2d062-bfba-45bd-9e8a-cdeadd23e0b3.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
 运行效果：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688308872934-4388332e-18d6-4bd9-a9e6-8aa388e404d4.png)
 
