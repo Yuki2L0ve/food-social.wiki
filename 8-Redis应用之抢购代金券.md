@@ -340,8 +340,10 @@ public ResultInfo doSeckill(Integer voucherId, String accessToken, String path) 
 3. 可重入；
 
 **多进程可见**
+
 Redis本身就是基于JVM之外的，因此满足多进程可见的要求。
 **互斥**
+
 同一时间只能有一个进程获取锁标记，我们可以通过redis的setnx实现，只有第一次执行的才会成功并返回1，其它情况返回0。setnx key value将key设置值为value，如果key不存在，这种情况下等同SET命令。当key存在时，什么也不做。SETNX是”SET if Not eXists”的简写。
 ```java
 # 第一次设置lock，成功返回1
