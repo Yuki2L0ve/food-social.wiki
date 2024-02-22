@@ -89,6 +89,10 @@ zrevrank key member
                 RedisKeyConstant.diner_points.getKey(), dinerId, points);
 ```
 
+首先修改DinerPointsService中的addPoints方法：
+![](https://cdn.nlark.com/yuque/0/2024/png/32812451/1708572598276-d771cd6f-465d-4193-a69c-b8a57e4a2173.png?x-oss-process=image%2Fresize%2Cw_937%2Climit_0)
+
+
 DinerPointsController中的findDinerPointRankFromRedis方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688452597702-3a54c4c8-75ea-4053-b3b0-e37026f010e8.png)
 
