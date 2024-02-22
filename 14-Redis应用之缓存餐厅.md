@@ -35,6 +35,62 @@
 * 官方推荐使用`hashes`。
 
 # 实现过程
+## 准备工作
+创建t_restaurants数据表，同时导入21W餐厅数据（数据进行了脱敏)。直接运行t_restaurants.sql SQL文件即可。
+
+编写Restaurant实体类：
+```java
+package com.example.commons.model.pojo;
+
+import com.example.commons.model.base.BaseModel;
+import io.swagger.annotations.ApiModelProperty;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+
+@Getter
+@Setter
+@ToString
+public class Restaurant extends BaseModel {
+    
+    @ApiModelProperty("英文名称")
+    private String name;
+    @ApiModelProperty("中文名称")
+    private String cnName;
+    @ApiModelProperty("纬度")
+    private Float x;
+    @ApiModelProperty("经度")
+    private Float y;
+    @ApiModelProperty("位置-英文")
+    private String location;
+    @ApiModelProperty("位置-中文")
+    private String cnLocation;
+    @ApiModelProperty("商圈")
+    private String area;
+    @ApiModelProperty("电话")
+    private String telephone;
+    @ApiModelProperty("邮箱")
+    private String email;
+    @ApiModelProperty("官网")
+    private String website;
+    @ApiModelProperty("菜系")
+    private String cuisine;
+    @ApiModelProperty("均价，不显示具体金额")
+    private String averagePrice;
+    @ApiModelProperty("介绍")
+    private String introduction;
+    @ApiModelProperty("缩略图")
+    private String thumbnail;
+    @ApiModelProperty("喜欢")
+    private int likeVotes;
+    @ApiModelProperty("不喜欢")
+    private int dislikeVotes;
+    @ApiModelProperty("城市")
+    private Integer cityId;
+
+}
+```
+
 ## 添加餐厅缓存
 将餐厅添加到缓存时有全量添加和增量添加。
 ### 全量添加
