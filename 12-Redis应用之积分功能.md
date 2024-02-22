@@ -27,6 +27,7 @@ ROW_FORMAT = COMPACT
 ![](https://camo.githubusercontent.com/700236495f69feb7ccf23261dbc22482f304f6fbe7cd69454f1f6aec96014065/68747470733a2f2f67697465652e636f6d2f7a68616f2d7869616f6c6f6e67312f636c6f756465696d6167652f7261772f6d61737465722f696d672f32303231303132383232303331303734392e706e67)
 
 # 实现过程
+## 添加积分
 DinerController中的addPoints方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688442662094-be959eb6-4fd4-4e7b-9816-03cb3b0c61d3.png)
 
@@ -45,7 +46,7 @@ SignService中的doSign方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688442831425-1acaeef8-70af-4df2-b03d-c8c3cf113778.png)
 
 
-**MySQL实现TOPN积分排行榜**
+## MySQL实现TOPN积分排行榜
 
 获取排行榜前20的积分：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688444454721-4224c27b-0063-49fd-a8d1-1b70df792c87.png)
@@ -70,7 +71,23 @@ DinerPointsService中的findDinerPointRank方法：
 
 
 
-**Redis实现TOPN积分排行榜**
+## Redis实现TOPN积分排行榜
+我们可以使用Redis中的Zset来保存用户的积分总数，因为Zset有 score 属性，能够方便保存与读取，使用指令：
+```java
+# 添加元素的分数，如果member不存在就会自动创建
+ZINCRBY key increment member 
+# 按分数从大到小进行读取
+zrevrange key
+# 根据分数从大到小获取member排名
+zrevrank key member
+```
+
+当将用户积分记录插入数据库后，同时利用ZINCRBY指令，将数据存入 Redis，不使用ZADD是因为当用户不存在记录要插入，而且存在时需要将分数累加。
+```java
+ // 将积分保存到 Redis
+        redisTemplate.opsForZSet().incrementScore(
+                RedisKeyConstant.diner_points.getKey(), dinerId, points);
+```
 
 DinerPointsController中的findDinerPointRankFromRedis方法：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688452597702-3a54c4c8-75ea-4053-b3b0-e37026f010e8.png)
