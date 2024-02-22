@@ -116,8 +116,9 @@ Redis是一种基于客户端-服务端模型以及请求/响应协议的TCP服�
 ### 增量添加
 当后台系统审核新餐厅通过以后，将数据写入Redis中，核心代码如下：
 ```java
-Map<String，Object> restaurantMap = BeanUtil.beanToMap( restaurant);
-string key = RedisKeyConstant.restaurants.getKey( ) + restaurant.getId( );redisTemplate.opsForHash( ).putAll(key，restaurantMap);
+Map<String，Object> restaurantMap = BeanUtil.beanToMap(restaurant);
+string key = RedisKeyConstant.restaurants.getKey() + restaurant.getId();
+redisTemplate.opsForHash().putAll(key，restaurantMap);
 ```
 
 ## 更新餐厅缓存
