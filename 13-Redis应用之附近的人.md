@@ -18,6 +18,7 @@
 | GEORADIUS| 返回以某点为圆心，距离为半径的其他位置元素 | GEORADIUSkey longitude latitude radius m|km/ft|mi [wITHCQORD] [WITHDIST] [WITHHASH] [COUNT count]  |
 | GEORADIUSBYMEMBER| 跟GEORADIUS一样，只不过圆心是给定的member元素 | GEORADIUSBYMEMBER key longitude latitude radius m |km/ft|mi [wITHCOORD] [WITHDIST] [WITHHASH] [COUNT count]  |
 
+
 # 实现过程
 **更新食客坐标**
 NearMeController中的updateDinerLocation方法：
