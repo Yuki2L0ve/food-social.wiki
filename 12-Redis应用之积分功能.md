@@ -62,6 +62,14 @@ DinerPointsService中的findDinerPointRank方法：
 运行效果：
 ![](https://cdn.nlark.com/yuque/0/2023/png/32812451/1688446633701-8604a774-d1e5-459b-a9ad-96af4bad4369.png)
 
+看上去实现简单，数据量小时运行也没大问题，但当数据量超过一定量后，就会出现很大延迟，毕竟 MySQL 查询要消耗大量 IO。
+因为 t_diner_points 本质上是一张日志表，记录了所有用户的积分记录，因此直接去数据库统计的话会有如下问题：
+1. SQL 编写复杂
+2. 数据量大，执行统计 SQL 慢
+3. 高并发下会拖累其他业务表的操作，导致系统变慢
+
+
+
 **Redis实现TOPN积分排行榜**
 
 DinerPointsController中的findDinerPointRankFromRedis方法：
