@@ -135,8 +135,8 @@ redisTemplate.opsForHash(). putAll(key, restaurantMap);
 
 当客户端食客给餐厅投票时（喜欢/不喜欢餐厅)，要记得修改餐厅的likeVotes或dislikeVotes字段。跟修改餐厅不一样的地方就是，只需要修改其中likeVotes和dislikeVotes属性，不需要整体进行修改
 ```java
-string key = RedisKeyConstant.restaurants.getKey() + restaurant. getld();
-redisTemplate.opsForHash() .increment(key,"likeVotes",1);
+string key = RedisKeyConstant.restaurants.getKey() + restaurant.getId();
+redisTemplate.opsForHash().increment(key,"likeVotes",1);
 redisTemplate.opsForHash().increment(key,"dislikeVotes",1);
 ```
 
