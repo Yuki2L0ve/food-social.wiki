@@ -128,8 +128,9 @@ redisTemplate.opsForHash().putAll(key，restaurantMap);
 //审核
 //审核通过
 //更新缓存
-Map<String，object> restaurantMap = BeanUtil.beanToMap( restaurant);
-String key = RedisKeyConstant.restaurants.getKey() + restaurant.getId();redisTemplate.opsForHash( ). putAll( key, restaurantMap);
+Map<String，object> restaurantMap = BeanUtil.beanToMap(restaurant);
+String key = RedisKeyConstant.restaurants.getKey() + restaurant.getId();
+redisTemplate.opsForHash(). putAll(key, restaurantMap);
 ```
 
 当客户端食客给餐厅投票时（喜欢/不喜欢餐厅)，要记得修改餐厅的likeVotes或dislikeVotes字段跟修改餐厅不一样的地方就是，只需要修改其中likeVotes和dislikeVotes属性，不需要整体进行修改
